@@ -281,6 +281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleHotkeyDown() {
+        logger.info("Hotkey down in state \(String(describing: self.dictationState), privacy: .public)")
         guard coordinator.isReady else { return }
 
         let isTapToToggle = recordingMode == "tapToToggle"
@@ -294,12 +295,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 stopDictationAndTranscribe()
             }
         case .transcribing:
-            cancelDictation()
+            // Let the previous clip finish: a stray press with no release once
+            // arrived 0.8s after a real one and discarded the whole clip.
             startDictation()
         }
     }
 
     private func handleHotkeyUp() {
+        logger.info("Hotkey up in state \(String(describing: self.dictationState), privacy: .public)")
         // In tap-to-toggle mode, releasing the key does nothing
         let isTapToToggle = recordingMode == "tapToToggle"
         guard !isTapToToggle else { return }
@@ -331,8 +334,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         dictationID = UUID()
         let currentID = dictationID
-        transcriptionTask?.cancel()
-        transcriptionTask = nil
         isStartingDictation = true
         stopRequestedWhileStarting = false
 
