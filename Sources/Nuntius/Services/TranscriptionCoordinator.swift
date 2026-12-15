@@ -151,6 +151,9 @@ final class TranscriptionCoordinator {
 
                     return text
                 } catch {
+                    // A hotkey press mid-transcription cancels this task, and URLSession
+                    // reports that as URLError.cancelled rather than CancellationError.
+                    if Task.isCancelled { throw CancellationError() }
                     // OpenAI failed - fall back to local
                     logger.warning("OpenAI transcription failed, falling back to local: \(error.localizedDescription)")
                     isUsingFallback = true
