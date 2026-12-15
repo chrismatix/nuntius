@@ -6,7 +6,7 @@ enum OpenAITranscriptionError: LocalizedError {
     case invalidAPIKey
     case rateLimitExceeded
     case networkError(Error)
-    case serverError(statusCode: Int)
+    case serverError(statusCode: Int, body: String)
     case invalidResponse
     case audioEncodingFailed
     case notConfigured
@@ -19,8 +19,8 @@ enum OpenAITranscriptionError: LocalizedError {
             return "Rate limit exceeded. Please wait and try again."
         case .networkError(let error):
             return "Network error: \(error.localizedDescription)"
-        case .serverError(let statusCode):
-            return "Server error (HTTP \(statusCode)). Please try again later."
+        case .serverError(let statusCode, let body):
+            return "HTTP \(statusCode): \(body.prefix(300))"
         case .invalidResponse:
             return "Invalid response from OpenAI API."
         case .audioEncodingFailed:
@@ -270,11 +270,9 @@ actor OpenAITranscriptionService {
                 throw OpenAITranscriptionError.rateLimitExceeded
 
             default:
-                logger.error("Transcription failed with status \(httpResponse.statusCode)")
-                if let errorText = String(data: data, encoding: .utf8) {
-                    logger.error("Error response: \(errorText)")
-                }
-                throw OpenAITranscriptionError.serverError(statusCode: httpResponse.statusCode)
+                let body = String(decoding: data, as: UTF8.self)
+                logger.error("Transcription failed with status \(httpResponse.statusCode): \(body)")
+                throw OpenAITranscriptionError.serverError(statusCode: httpResponse.statusCode, body: body)
             }
         } catch let error as OpenAITranscriptionError {
             throw error
@@ -362,8 +360,9 @@ actor OpenAITranscriptionService {
                 throw OpenAITranscriptionError.rateLimitExceeded
 
             default:
-                logger.error("Post-processing failed with status \(httpResponse.statusCode)")
-                throw OpenAITranscriptionError.serverError(statusCode: httpResponse.statusCode)
+                let body = String(decoding: data, as: UTF8.self)
+                logger.error("Post-processing failed with status \(httpResponse.statusCode): \(body)")
+                throw OpenAITranscriptionError.serverError(statusCode: httpResponse.statusCode, body: body)
             }
         } catch let error as OpenAITranscriptionError {
             throw error

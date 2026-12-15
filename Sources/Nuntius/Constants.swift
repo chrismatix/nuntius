@@ -13,6 +13,9 @@ enum Constants {
 
         /// Posted when the transcription service (local vs cloud) changes
         static let transcriptionServiceDidChange = Notification.Name("com.chrismatix.nuntius.transcriptionServiceDidChange")
+
+        /// Posted to transcribe `TranscriptionCoordinator.unsentRecording` again
+        static let retryUnsentRecording = Notification.Name("com.chrismatix.nuntius.retryUnsentRecording")
     }
 
     /// Where audio is sent. Derived from the endpoint rather than stored: "server"

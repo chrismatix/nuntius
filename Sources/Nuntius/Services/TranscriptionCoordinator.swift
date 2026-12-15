@@ -36,6 +36,9 @@ final class TranscriptionCoordinator {
     /// The reason for the current fallback, if any
     private(set) var fallbackReason: FallbackReason?
 
+    /// The last recording that has not produced text yet, kept so it can be retried.
+    var unsentRecording: [Float]?
+
     /// Whether the coordinator is ready to transcribe
     var isReady: Bool {
         switch selectedService {
@@ -154,11 +157,11 @@ final class TranscriptionCoordinator {
                     // A hotkey press mid-transcription cancels this task, and URLSession
                     // reports that as URLError.cancelled rather than CancellationError.
                     if Task.isCancelled { throw CancellationError() }
-                    // OpenAI failed - fall back to local
-                    logger.warning("OpenAI transcription failed, falling back to local: \(error.localizedDescription)")
+                    let reason = "\(Constants.OpenAI.transcriptionEndpoint) failed: \(error.localizedDescription)"
+                    logger.warning("Falling back to local: \(reason)")
                     isUsingFallback = true
-                    fallbackReason = .apiError(error.localizedDescription)
-                    showFallbackNotification(reason: error.localizedDescription)
+                    fallbackReason = .apiError(reason)
+                    showFallbackNotification(reason: reason)
                     return try await transcribeLocally(samples: samples, language: language, vocab: vocab)
                 }
             } else {
@@ -206,7 +209,7 @@ final class TranscriptionCoordinator {
         Task { @MainActor in
             NotificationService.shared.showWarning(
                 title: "Using Local Transcription",
-                message: "OpenAI unavailable (\(reason)). Using local model instead."
+                message: "\(reason)\n\nTranscribing on this Mac instead."
             )
         }
     }

@@ -110,6 +110,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: Constants.Notifications.modelDownloadStateDidChange,
             object: nil
         )
+
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(retryUnsentRecording),
+            name: Constants.Notifications.retryUnsentRecording,
+            object: nil
+        )
     }
 
     /// Reconciles the in-memory local model with the current settings.
@@ -388,8 +395,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func stopDictationAndTranscribe() {
         audioCapture.stopCapture()
-        dictationState = .transcribing
-        updateStatusIcon(state: .transcribing)
 
         let samples = audioCapture.currentSamples()
         guard !samples.isEmpty else {
@@ -397,10 +402,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        saveRecordingIfNeeded(samples: samples, dictationID: dictationID)
+        coordinator.unsentRecording = samples
+        transcribe(samples: samples)
+    }
+
+    @objc private func retryUnsentRecording() {
+        guard dictationState == .idle, let samples = coordinator.unsentRecording else { return }
+        popover?.performClose(nil)
+        dictationID = UUID()
+        transcribe(samples: samples)
+    }
+
+    private func transcribe(samples: [Float]) {
+        dictationState = .transcribing
+        updateStatusIcon(state: .transcribing)
         overlayWindow.showProcessing()
 
         let currentID = dictationID
-        saveRecordingIfNeeded(samples: samples, dictationID: currentID)
         transcriptionTask = Task { [weak self] in
             guard let self else { return }
             await self.transcribeAndOutput(samples: samples, dictationID: currentID)
@@ -414,6 +433,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let text = try await coordinator.transcribe(samples: samples)
 
             try Task.checkCancellation()
+            coordinator.unsentRecording = nil
 
             // Save transcript if enabled
             saveTranscriptIfNeeded(text, dictationID: dictationID)
@@ -434,11 +454,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // cancellation is ok
         } catch {
             logger.error("Transcription failed: \(error.localizedDescription)")
-            NotificationService.shared.showError(
-                title: "Transcription Failed",
-                message: "Could not transcribe audio: \(error.localizedDescription)",
-                critical: false
-            )
+            finishDictation(dictationID: dictationID)
+
+            let alert = NSAlert()
+            alert.messageText = "Transcription Failed"
+            alert.informativeText = "\(error.localizedDescription)\n\nThe recording is kept. Retry it here or from the menu bar."
+            alert.alertStyle = .warning
+            alert.addButton(withTitle: "Retry")
+            alert.addButton(withTitle: "Later")
+            if alert.runModal() == .alertFirstButtonReturn {
+                retryUnsentRecording()
+            }
+            return
         }
 
         finishDictation(dictationID: dictationID)

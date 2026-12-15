@@ -31,6 +31,15 @@ struct MenuBarView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
 
+            if coordinator.unsentRecording != nil {
+                Button("Retry last recording") {
+                    NotificationCenter.default.post(name: Constants.Notifications.retryUnsentRecording, object: nil)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+
             Divider()
                 .padding(.horizontal, 12)
 
